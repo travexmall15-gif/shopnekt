@@ -34,7 +34,7 @@ export default function SignupPage() {
             Start buying and selling on ShopNekt
           </p>
 
-          <form action={formAction} className="mt-6 flex flex-col gap-4">
+          <form action={formAction} className="mt-7 flex flex-col gap-4">
             <Input
               label="Full name"
               name="fullName"
@@ -76,7 +76,7 @@ export default function SignupPage() {
                 </Link>
               </span>
             </label>
-            <Button type="submit" loading={pending} fullWidth>
+            <Button type="submit" loading={pending} fullWidth size="lg">
               Create account
             </Button>
           </form>

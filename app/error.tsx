@@ -24,7 +24,7 @@ export default function RootError({
           title="Something went wrong"
           description="An unexpected error occurred. Please try again — if it persists, contact support."
         />
-        <Button onClick={reset}>Try again</Button>
+        <Button onClick={reset} size="lg">Try again</Button>
       </div>
     </AppShell>
   );

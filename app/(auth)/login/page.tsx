@@ -33,7 +33,7 @@ export default function LoginPage() {
             Sign in to your ShopNekt account
           </p>
 
-          <form action={formAction} className="mt-6 flex flex-col gap-4">
+          <form action={formAction} className="mt-7 flex flex-col gap-4">
             <Input
               label="Email"
               name="email"
@@ -49,7 +49,7 @@ export default function LoginPage() {
               autoComplete="current-password"
               required
             />
-            <Button type="submit" loading={pending} fullWidth>
+            <Button type="submit" loading={pending} fullWidth size="lg">
               Sign in
             </Button>
           </form>

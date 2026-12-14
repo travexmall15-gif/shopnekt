@@ -1,13 +1,32 @@
-import type { Metadata } from "next";
-import { UnderConstruction } from "@/components/layout/under-construction";
+"use client";
 
-export const metadata: Metadata = { title: "Group-buy" };
+import * as React from "react";
+import { AppShell } from "@/components/layout/app-shell";
+import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Icon } from "@/components/ui/icon";
 
-export default function Page() {
+const TABS: TabItem[] = [
+  { id: "all", label: "All Groups" },
+  { id: "ready", label: "Ready to Buy" },
+  { id: "filling", label: "Filling Up" },
+];
+
+export default function GroupBuyPage() {
+  const [active, setActive] = React.useState("all");
+
   return (
-    <UnderConstruction
-      title="Group-buy"
-      description="This section is part of the ShopNekt architecture. Data-backed features arrive in the implementation phases."
-    />
+    <AppShell>
+      <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-5">
+        <Tabs items={TABS} active={active} onChange={setActive} ariaLabel="Group buy filters" />
+        <EmptyState
+          icon={<Icon name="group" size={32} />}
+          title="No group buys yet"
+          description="Sellers post group buys at deeper discounts — they appear here once the first shop goes live. The prices shown will be real group prices, not estimates."
+          actionLabel="Browse members"
+          href="/market"
+        />
+      </div>
+    </AppShell>
   );
 }

@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export interface EmptyStateProps {
@@ -7,6 +8,8 @@ export interface EmptyStateProps {
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Honest in-app destination (preferred over onAction). */
+  href?: string;
   className?: string;
 }
 
@@ -17,6 +20,7 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  href,
   className,
 }: EmptyStateProps) {
   return (
@@ -24,11 +28,19 @@ export function EmptyState({
       {icon && <div className="text-text-muted" aria-hidden="true">{icon}</div>}
       <h3 className="text-lg font-semibold text-text">{title}</h3>
       {description && <p className="max-w-sm text-sm text-text-muted">{description}</p>}
-      {actionLabel && onAction && (
+      {actionLabel && href && (
+        <Link
+          href={href}
+          className="mt-1 inline-flex h-11 items-center rounded-full border border-brand-purple px-6 text-sm font-semibold text-brand-purple transition-colors hover:bg-brand-purple/10"
+        >
+          {actionLabel}
+        </Link>
+      )}
+      {actionLabel && !href && onAction && (
         <button
           type="button"
           onClick={onAction}
-          className="mt-1 inline-flex h-11 items-center rounded-lg border border-brand-purple px-6 text-sm font-semibold text-brand-purple transition-colors hover:bg-bg-subtle"
+          className="mt-1 inline-flex h-11 items-center rounded-full border border-brand-purple px-6 text-sm font-semibold text-brand-purple transition-colors hover:bg-brand-purple/10"
         >
           {actionLabel}
         </button>

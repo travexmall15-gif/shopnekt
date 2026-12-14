@@ -1,13 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, devices } from "@playwright/test";
 
-test.describe("ShopNekt smoke", () => {
+test.describe("ShopNekt smoke — desktop", () => {
   test("home page renders with key landmark structure", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/ShopNekt/);
-    // Main landmark exists
     await expect(page.getByRole("main")).toBeVisible();
-    // Brand logo is present
-    await expect(page.getByAltText(/ShopNekt/i).or(page.getByText("ShopNekt").first())).toBeVisible();
+    await expect(page.getByText(/shopnekt/i).first()).toBeVisible();
   });
 
   test("login page renders and exposes email + password", async ({ page }) => {
@@ -23,6 +21,15 @@ test.describe("ShopNekt smoke", () => {
     await expect(page.getByRole("checkbox")).toBeVisible();
   });
 
+  test("404 page renders for unknown route", async ({ page }) => {
+    await page.goto("/this-route-does-not-exist");
+    await expect(page.getByText(/page not found/i)).toBeVisible();
+  });
+});
+
+test.describe("ShopNekt smoke — mobile", () => {
+  test.use({ ...devices["Pixel 5"] });
+
   test("bottom nav has exactly 6 destinations", async ({ page }) => {
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: /primary/i });
@@ -30,8 +37,12 @@ test.describe("ShopNekt smoke", () => {
     await expect(nav.getByRole("link")).toHaveCount(6);
   });
 
-  test("404 page renders for unknown route", async ({ page }) => {
-    await page.goto("/this-route-does-not-exist");
-    await expect(page.getByText(/page not found/i)).toBeVisible();
+  test("home page shows the PRD-agreed sections", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText(/featured brands/i)).toBeVisible();
+    await expect(page.getByText(/start selling on shopnekt/i)).toBeVisible();
+    await expect(page.getByText(/chat with 360 ai/i)).toBeVisible();
+    await expect(page.getByText(/find services near you/i)).toBeVisible();
+    await expect(page.getByText(/explore the markets/i)).toBeVisible();
   });
 });

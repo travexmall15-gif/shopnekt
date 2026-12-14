@@ -6,7 +6,8 @@
 
 ## Status (Phase 1 — Technical Foundation)
 
-This branch (`arena/19d4ae66-shopnekt`) contains the **Phase 1** technical foundation:
+This branch (`arena/19d4ae66-shopnekt`) contains the **Phase 1** technical foundation
+**plus the reference-design UI rebuild** (2026-12-14):
 
 - Next.js 16 + React 19 + TypeScript (strict) scaffold — production build passes.
 - Tailwind CSS v4 design-system theme (brand gradient `#E6007A → #6A0DAD`, light theme).
@@ -50,7 +51,7 @@ npm run dev
 | `npm run lint`       | ESLint (flat config, `next/core-web-vitals` + `next/typescript`) |
 | `npm run typecheck`  | `tsc --noEmit` (strict)                    |
 | `npm run test`       | Vitest unit tests                          |
-| `npm run test:e2e`   | Playwright smoke (requires browsers)       |
+| `npm run test:e2e`   | Playwright smoke — desktop + mobile (devs: `npx playwright install chromium`) |
 | `npm run ci`         | lint + typecheck + test + build            |
 
 ## Supabase status — BLOCKED (owner gate)

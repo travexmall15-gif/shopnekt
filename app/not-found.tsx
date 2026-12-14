@@ -14,7 +14,7 @@ export default function NotFound() {
         />
         <Link
           href="/"
-          className="inline-flex h-11 items-center rounded-lg bg-gradient-brand px-6 text-sm font-semibold text-white"
+          className="inline-flex h-12 items-center rounded-full bg-gradient-brand px-7 text-sm font-bold text-white shadow-card transition-all hover:brightness-110"
         >
           Back to Home
         </Link>

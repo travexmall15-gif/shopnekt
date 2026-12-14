@@ -29,6 +29,12 @@ import {
   ChevronRight,
   ChevronDown,
   Loader2,
+  User,
+  Settings,
+  Pencil,
+  UserCircle,
+  ShoppingBag,
+  ArrowUpRight,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,6 +73,12 @@ export const ICONS = {
   chevronRight: ChevronRight,
   chevronDown: ChevronDown,
   loader: Loader2,
+  user: User,
+  settings: Settings,
+  edit: Pencil,
+  profile: UserCircle,
+  shop: ShoppingBag,
+  chevronUpRight: ArrowUpRight,
 } as const;
 
 export type IconName = keyof typeof ICONS;
