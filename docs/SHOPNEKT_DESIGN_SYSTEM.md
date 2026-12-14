@@ -4,8 +4,8 @@
 |---|---|
 | Product | ShopNekt (QNEX360) |
 | Author | Lead Software Architect (ARENA AI) |
-| Status | **DRAFT (Revision 1) — pending owner approval** |
-| Version | 1.1 |
+| Status | **DRAFT (Revision 2) — pending owner approval** |
+| Version | 2.0 |
 | Companion docs | `SHOPNEKT_PRD.md`, `SHOPNEKT_TAD.md` |
 
 > **Hard rules (from owner):** Official logo is **Concept 3 (flowing S-shaped symbol)**; primary gradient `#E6007A → #6A0DAD`; white symbol on purple icon background; white/light interface; **Inter** typography; **no emoji characters anywhere in the UI**; **no dark-blue primary buttons**; splash screen minimalist.
@@ -83,12 +83,17 @@
 | Badge | "Active"/"Pending"/"Sold out" status pills |
 | Unread Badge | small red/product dot on bell/messages, count from backend |
 | Progress Bar | group-buy people progress (current / target) |
-| Skeleton/Loading | shimmer blocks, never emoji |
+| Skeleton/Loading | shimmer blocks/lists, never emoji |
+| Skeleton List/Grid | placeholder rows/cards for infinite-scroll pages |
+| Load-More / Trigger | invisible trigger card that fetches next batch (cursor) |
+| Pull-to-Refresh | mobile indicator + spinner, refresh feed only |
+| Spinner (lightweight) | small brand-color spinner, not emoji |
+| Restore Position | back-navigation preserves scroll position (history state) |
 
 ## 7. Responsive Rules
 
 - **Mobile-first.** Breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1200`.
-- Mobile: bottom navigation (6 items), single-column, bottom sheets.
+- Mobile: bottom navigation (6 items), single-column, bottom sheets. **No full-page reloads; preserve navigation state.**
 - Tablet: 2-col grids, side filters collapse.
 - Desktop: top bar + sidebar filters, multi-column product grids (3–4).
 - Touch targets ≥ 44px. Fluid type via `clamp()` for display sizes.
@@ -121,7 +126,17 @@
 - Carousel: smooth scroll-snap, 5s auto-advance (pause on interaction/hover/reduced-motion).
 - No emoji-based loading indicators.
 
-## 12. Assets & Tokens Delivery
+## 12. Performance & Social Feed Patterns (Revision 2)
+- **Initial loading:** prioritize above-the-fold; skeleton placeholders; no full-marketplace load at startup.
+- **Infinite scroll:** cursor-based pagination; stable dedupe; preserve position on back navigation; graceful fallback.
+- **Prefetching:** preload next batch; prefetch likely next destinations; avoid excessive requests.
+- **Images:** responsive `srcset`/`sizes`; lazy-load below fold.
+- **Pull-to-refresh** on mobile where appropriate; feed refresh without full-page reload.
+- **Navigation:** smooth between Home/Vybe/Market/Flash Deals/Group Buy; no full-page reloads; preserve nav state.
+- **Performance budgets** (see TAD §18): LCP < 2.5s, INP < 200ms, CLS < 0.1; Core Web Vitals monitored.
+- **Guardrails:** no speed-vs-security/correctness/accessibility tradeoffs; reduced-motion preserved; never a non-functional empty screen.
+
+## 13. Assets & Tokens Delivery
 
 - Design tokens published as `tailwind.config` theme extension + CSS variables in `globals.css`.
 - Logo/SVG assets stored in `public/brand/` (icon, wordmark, splash) — committed, version-controlled.

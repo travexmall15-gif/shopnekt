@@ -8,6 +8,8 @@
 
 > **Revision 1 (2026-12-14):** Clearly separates **completed** GitHub and Supabase connections from the **incomplete** Vercel Git integration. No secrets are modified, re-pointed, or exposed without your authorization.
 >
+> **Revision 2 (2026-12-14):** Blueprint Revision 2 clarifications applied to the documentation package. **No production resources were modified; no secrets changed; no env vars baked into client code.** Vercel Git integration (F) and env-var re-pointing (H) remain owner-pending.
+>
 > **Status recap — COMPLETE:** GitHub (A/B) and Supabase (C/D). **INCOMPLETE / pending owner action:** Vercel Git integration (F) and env-var re-pointing (H).
 
 ---
