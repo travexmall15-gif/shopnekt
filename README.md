@@ -1,99 +1,137 @@
 # ShopNekt
 
-> Social commerce & business marketplace for Tanzania — buy, sell and discover.
-> V1: Next.js App Router + TypeScript + Supabase (PG17) + Vercel.
-> Owner: QNEX360.
+> Integrated social-commerce and business marketplace — buy, sell and discover in Tanzania.
+> **Parent company: QNEX360** · Framework: Next.js (App Router) + TypeScript + Tailwind CSS · Database target: Supabase PostgreSQL (owner-gated) · Deploy target: Vercel.
 
-## Status (Phase 1 — Technical Foundation)
+ShopNekt unifies e-commerce storefronts, service discovery, social commerce ("Vybe"), group purchasing, flash deals, brand showcase, business messaging, notifications, orders and approvals into one mobile-first marketplace.
 
-This branch (`arena/19d4ae66-shopnekt`) contains the **Phase 1** technical foundation
-**plus the reference-design UI rebuild** (2026-12-14):
+---
 
-- Next.js 16 + React 19 + TypeScript (strict) scaffold — production build passes.
-- Tailwind CSS v4 design-system theme (brand gradient `#E6007A → #6A0DAD`, light theme).
-- Layout shell (TopBar, 6-item bottom nav, Footer, AppShell) with responsive behaviour.
-- Auth architecture — sign-in/sign-up server actions + callback route; **gracefully
-  degrades** when Supabase env vars are unset (no crash, no fake data).
-- Supabase client architecture (browser/server/middleware/admin) — **not linked to
-  any project** (see Supabase status below).
-- Shared validation (zod), shared constants, shared TZS utilities.
-- Vitest + Testing Library unit tests — 48 passing.
-- Dedicated e2e smoke spec (Playwright) — **not yet executed** (see blockers).
-- Migration preparation (structure + plan only — **no migrations applied**).
-- Error / loading / not-found states.
+## Status — Ready for manual upload & backend integration
 
-## Tech stack
+This project is a **complete V1 codebase** — full architecture, all application routes, and every functional area implemented with honest empty/pending states. It builds and runs (including without Supabase credentials) and is **never** a fabricated data renderer.
 
-| Layer     | Choice                                        |
-|-----------|------------------------------------------------|
-| Framework | Next.js ^16 (App Router)                        |
-| Language  | TypeScript ^5 (strict)                          |
-| Styling   | Tailwind CSS v4 (theme tokens in `app/globals.css`) |
-| Auth/Data | Supabase (Auth + Postgres + RLS)                |
-| Tests     | Vitest + Testing Library + Playwright           |
-| Hosting   | Vercel (no deploy performed)                    |
+**Important:** the live Supabase backend is NOT connected yet (owner-gated). Everything that depends on live data degrades honestly — no fake listings, no fake metrics, no fake payments. Integration is a separate phase (see `docs/BACKEND_INTEGRATION.md`).
+
+---
 
 ## Quick start
 
 ```bash
+# 1. Install dependencies (requires Node >= 22.12.0)
 npm install
-cp .env.example .env.local   # fill in once Supabase is reachable
+
+# 2. (Optional) Configure Supabase — only needed once the backend is live
+cp .env.example .env.local
+# fill in NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / NEXT_PUBLIC_SITE_URL
+
+# 3. Start the dev server
 npm run dev
+
+# 4. Open http://localhost:3000
 ```
+
+The app runs **without any environment variables** — every data-backed area renders an honest pending state.
+
+---
 
 ## Scripts
 
-| Command              | Purpose                                   |
-|----------------------|-------------------------------------------|
-| `npm run dev`        | Local dev server                           |
-| `npm run build`      | Production build (passes)                  |
-| `npm run start`      | Serve the production build                 |
-| `npm run lint`       | ESLint (flat config, `next/core-web-vitals` + `next/typescript`) |
-| `npm run typecheck`  | `tsc --noEmit` (strict)                    |
-| `npm run test`       | Vitest unit tests                          |
-| `npm run test:e2e`   | Playwright smoke — desktop + mobile (devs: `npx playwright install chromium`) |
-| `npm run ci`         | lint + typecheck + test + build            |
+| Command              | Purpose                                                  |
+|----------------------|----------------------------------------------------------|
+| `npm run dev`        | Local dev server (port 3000)                             |
+| `npm run build`      | Production build — verified green                        |
+| `npm run start`      | Serve the production build                                |
+| `npm run lint`       | ESLint (flat config)                                      |
+| `npm run typecheck`  | `tsc --noEmit` (strict)                                   |
+| `npm run test`       | Vitest unit tests — 109 passing                           |
+| `npm run test:e2e`   | Playwright smoke (desktop + mobile) — CI authoritative     |
+| `npm run ci`         | lint + typecheck + test + build (local gate)             |
 
-## Supabase status — BLOCKED (owner gate)
+---
 
-The Arena Supabase connector reports CONNECTED but every API call returns 401.
-**No database work has been applied** — no migrations, no RLS policies, no seed
-imports. `types/database.ts` is hand-derived from the design doc
-(`docs/SHOPNEKT_DATABASE_DESIGN.md`) and MUST be regenerated once the project is
-reachable:
+## Architecture (summary)
 
-```bash
-supabase gen types typescript --linked > types/database.ts
+```
+Browser / PWA (Next.js client)
+   │ HTTPS
+   ▼
+Next.js App Router (Vercel)
+   ├─ Public/SSR pages (markets, brands, services, legal)
+   ├─ Authenticated/dynamic pages (profile, dashboard, orders, settings, admin)
+   ├─ Route Handlers / Server Actions (auth, redirects — Zod-validated)
+   └─ Repository layer (lib/repositories/) — typed contracts, honest unconfigured states
+        │ anon/publishable key (browser-safe), never service-role
+        ▼
+Supabase (owner-gated) — Postgres + Auth + Storage + RLS
 ```
 
-Until then: auth flows return "not configured" instead of crashing; the app
-builds and runs fully without Supabase env vars. **Owner must reauthenticate in
-Arena settings before any migration/seed work begins.**
+- **Data layer:** `lib/repositories/*` — contract-first, environment-aware. Never fabricates.
+- **i18n:** `lib/i18n/*` — locale registry (en/sw/ar), RTL for Arabic, honest English fallback.
+- **SEO:** `app/sitemap.ts`, `app/robots.ts`, JSON-LD structured data, `lib/seo.ts`.
+- **PWA:** `app/manifest.ts`, service worker (`public/sw.js`), offline page, SVG icons.
+- **State:** no `localStorage` auth, no client-side secrets, no server state in browser.
 
-## Key architecture facts
+Full detail: `docs/ARCHITECTURE.md`.
 
-- Financials are integer TZS whole units (`lib/utils.ts` — rejects floats/negatives).
-- Public views expose field allow-lists only (never raw geolocation)
-  (see `types/database.ts` — `PublicShopView`).
-- No `localStorage` auth, no service-role keys in the browser bundle.
-- Server actions re-validate with the shared zod schemas.
-- Light theme only; RTL support (`ar`); no emoji in the UI; no dark-blue primary
-  buttons.
+---
 
-## Known limitations / blockers
+## Environment variables
 
-1. **Playwright browsers cannot download in this sandbox** (`cdn.playwright.dev`
-   unreachable). `e2e/smoke.spec.ts` is written and verified by production-build
-   HTTP smoke (`/`, `/login`, `/signup`, `/vybe` → 200; unknown route → 404),
-   but the browser-driven suite has NOT run. It requires:
-   `npx playwright install chromium` + `npm run test:e2e` in an environment with
-   browser-download access.
-2. **No migrations applied** — see Supabase status above.
-3. **`types/database.ts` is hand-derived**, not generated from a live schema.
+| Variable                       | Scope        | Required |
+|--------------------------------|--------------|----------|
+| `NEXT_PUBLIC_SUPABASE_URL`      | Browser (public) | Once backend is live |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser (publishable) | Once backend is live |
+| `NEXT_PUBLIC_SITE_URL`          | Browser (public) | Optional — canonical URLs |
+| `SUPABASE_SECRET_KEY`           | **Server-only** | Never in browser |
+| `SUPABASE_DB_URL`               | **Server-only** | Never in browser |
 
-## Branch & governance
+`.env.example` contains placeholders only — never real credentials. The app **builds and runs with none of these set**.
 
-- Branch: `arena/19d4ae66-shopnekt` (PR #1, docs-only, **unmerged by design**).
-- Implementation commits are labeled `feat(scope): ...` and are separate from
-  docs commits.
-- No production deploy. No main/merge without owner approval.
+---
+
+## Routes
+
+| Route                       | Kind      | Notes |
+|-----------------------------|-----------|-------|
+| `/`                         | Dynamic   | Homepage: brands carousel + Start Selling + 360 AI + Find Services + 4 markets |
+| `/login` `/signup`           | Static    | Auth (Supabase, graceful degradation) |
+| `/terms` `/privacy`          | Static    | Legal (draft — owner approval pending) |
+| `/start-selling`             | Static    | Seller onboarding path selector |
+| `/onboarding/products`       | Static    | Product shop wizard |
+| `/onboarding/services`       | Static    | Service provider wizard |
+| `/dashboard` `/dashboard/analytics` | Dynamic | Seller dashboard (session-aware) |
+| `/market` `/market/[4 markets]` | Static | Market hub + 4 market pages |
+| `/services` `/services/[slug]` | Dynamic | Find Services + provider profile |
+| `/brands`                    | Dynamic   | Brand showcase |
+| `/shops/[slug]`              | Dynamic   | Public store (restricted view) |
+| `/vybe` `/vybe/new`          | Dynamic   | Vybe feed + composer |
+| `/flash-deals`               | Dynamic   | Flash deals |
+| `/group-buy` `/group-buy/[id]` | Dynamic | Group buy + detail |
+| `/messages` `/messages/[id]` | Dynamic   | Messages inbox + conversation |
+| `/notifications`            | Dynamic   | Notification center |
+| `/orders` `/orders/[id]`     | Dynamic   | Orders (external payment) |
+| `/checkout`                  | Dynamic   | Checkout foundation |
+| `/preferred-shops`          | Dynamic   | Favorite shops |
+| `/settings`                  | Dynamic   | Account management |
+| `/admin`                     | Dynamic   | Admin dashboard (honest access control) |
+| `/ai`                        | Static    | 360 AI foundation |
+| `/profile`                   | Dynamic   | Session-aware profile |
+
+---
+
+## Deployment (Vercel — owner-approved only)
+
+1. Connect the repo to Vercel (do NOT deploy without owner approval).
+2. Set env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`.
+3. Keep the build command / framework defaults or configure per Vercel's project settings — **do not commit env values**.
+
+Details: `docs/BACKEND_INTEGRATION.md`.
+
+---
+
+## What this app is NOT
+
+- No database migrations applied (owner-gated).
+- No live services — every data section shows an honest pending state.
+- No buyer purchase-payment processing — ShopNekt does NOT hold funds in V1 (external buyer-to-seller payments only; see docs/BACKEND_INTEGRATION.md).

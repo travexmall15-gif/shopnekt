@@ -56,10 +56,16 @@ export function ProfileView({
             <Row icon="chat" label="Messages" href="/messages" />
           </Section>
 
+          {/* SHOP & ORDERS */}
+          <Section title="Shop & orders">
+            <Row icon="store" label="Seller Dashboard" href="/dashboard" />
+            <Row icon="package" label="Orders" href="/orders" />
+            <Row icon="save" label="Preferred Shops" href="/preferred-shops" />
+          </Section>
+
           {/* ACCOUNT & APP */}
           <Section title="Account & app">
-            <Row icon="edit" label="Edit Profile" soon />
-            <Row icon="settings" label="Settings" soon />
+            <Row icon="settings" label="Settings" href="/settings" />
             {signOutForm ? (
               <li className="border-t border-border last:border-b-0">{signOutForm}</li>
             ) : null}

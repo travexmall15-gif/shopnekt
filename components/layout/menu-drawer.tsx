@@ -6,11 +6,12 @@ import { usePathname } from "next/navigation";
 import { Logo } from "./logo";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { BOTTOM_NAV_ITEMS } from "@/lib/constants";
+import { LanguageSwitcher } from "./language-switcher";
 import { cn } from "@/lib/utils";
 
 /**
- * Slide-in menu drawer — 6 nav items + profile/sign-in entry.
- * Every entry links to a real destination or is simply omitted.
+ * Slide-in menu drawer — 6 nav items + account entries + language switcher.
+ * Every entry links to a real destination.
  */
 export function MenuDrawer({
   open,
@@ -98,6 +99,22 @@ export function MenuDrawer({
               Profile
             </Link>
             <Link
+              href="/settings"
+              onClick={onClose}
+              className="flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text transition-colors hover:bg-bg-subtle"
+            >
+              <Icon name="settings" size={20} />
+              Settings
+            </Link>
+            <Link
+              href="/dashboard"
+              onClick={onClose}
+              className="flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text transition-colors hover:bg-bg-subtle"
+            >
+              <Icon name="shop" size={20} />
+              Seller Dashboard
+            </Link>
+            <Link
               href="/login"
               onClick={onClose}
               className="mt-1 flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-text transition-colors hover:bg-bg-subtle"
@@ -105,6 +122,13 @@ export function MenuDrawer({
               <Icon name="user" size={20} />
               Sign in
             </Link>
+          </div>
+
+          <div className="mt-4 border-t border-border pt-4">
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              Language
+            </p>
+            <LanguageSwitcher className="mx-3" />
           </div>
         </nav>
 

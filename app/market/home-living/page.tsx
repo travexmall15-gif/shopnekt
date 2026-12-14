@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
-import { UnderConstruction } from "@/components/layout/under-construction";
+import { MarketHub, MARKET_META } from "@/components/markets/market-hub";
 
-export const metadata: Metadata = { title: "Home Living" };
+export const metadata: Metadata = {
+  title: "Home Living Market",
+  description: "ShopNekt Home Living market — products from real, approved shops.",
+};
 
 export default function Page() {
-  return (
-    <UnderConstruction
-      title="Home Living Market"
-      description="Products listed by real, approved shops. Arrival in the data-backed implementation phase."
-    />
-  );
+  return <MarketHub meta={MARKET_META.find((m) => m.slug === "home-living")!} />;
 }

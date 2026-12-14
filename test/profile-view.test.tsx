@@ -40,9 +40,10 @@ describe("ProfileView — signed in", () => {
     render(<ProfileView user={user} />);
     expect(screen.getByText("Messages")).toBeInTheDocument();
     expect(screen.getByText("360 AI — Assistant")).toBeInTheDocument();
-    expect(screen.getByText("Edit Profile")).toBeInTheDocument();
     expect(screen.getByText("Settings")).toBeInTheDocument();
-    expect(screen.getAllByText("Soon")).toHaveLength(2);
+    expect(screen.getByText("Seller Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Preferred Shops")).toBeInTheDocument();
     expect(screen.queryByText("Sign in to your account")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Create an account" })).not.toBeInTheDocument();
   });

@@ -3,7 +3,10 @@ import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { Icon } from "@/components/ui/icon";
 import { BrandCarousel } from "@/components/ui/brand-carousel";
+import { JsonLd } from "@/components/seo/json-ld";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 import { MARKETS, SITE_NAME } from "@/lib/constants";
+import { listActiveBrands } from "@/lib/repositories";
 
 export const metadata: Metadata = {
   title: `${SITE_NAME} — Social Commerce & Business Marketplace`,
@@ -11,12 +14,22 @@ export const metadata: Metadata = {
     "ShopNekt connects buyers, sellers, and service providers — commerce, social, and business discovery in East Africa.",
 };
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+/**
+ * Homepage (PRD §6 A) — above-the-fold content rendered server-side.
+ * Static shell + live Brand Showcase carousel. Never fabricates content.
+ */
+export default async function HomePage() {
+  const brandsResult = await listActiveBrands();
+  const brands = brandsResult.status === "ok" ? brandsResult.data : [];
+
   return (
     <AppShell>
+      <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
       <div className="mx-auto flex w-full max-w-content flex-col gap-4 px-4 py-5">
         {/* 1 — Brand Showcase carousel */}
-        <BrandCarousel />
+        <BrandCarousel brands={brands} />
 
         {/* 2 — Start Selling */}
         <section aria-labelledby="start-selling-heading">
@@ -35,7 +48,7 @@ export default function HomePage() {
               </div>
             </div>
             <Link
-              href="/signup"
+              href="/start-selling"
               className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-gradient-brand text-base font-bold text-white shadow-card transition-all hover:brightness-110"
             >
               Start Selling
