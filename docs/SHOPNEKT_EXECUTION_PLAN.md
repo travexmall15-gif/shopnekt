@@ -4,8 +4,8 @@
 |---|---|
 | Product | ShopNekt V1 |
 | Author | Lead Software Architect (ARENA AI) |
-| Status | **DRAFT — pending owner approval** |
-| Version | 1.0 |
+| Status | **DRAFT (Revision 1) — pending owner approval** |
+| Version | 1.1 |
 | Companion docs | `SHOPNEKT_PRD.md`, `SHOPNEKT_TAD.md`, `SHOPNEKT_DATABASE_DESIGN.md`, `SHOPNEKT_DESIGN_SYSTEM.md`, `SHOPNEKT_DECISION_LOG.md` |
 
 ---
@@ -41,9 +41,9 @@ Blueprint ─▶ Owner Approval ─▶ Feature Implementation ─▶ GitHub PR
 - **Acceptance:** Users authenticate; language persists; Arabic RTL correct; splash matches spec; no emoji in UI; components match Design System.
 
 ### Phase 2 — Selling Onboarding
-- **Tasks:** Product Shop registration wizard, Service Provider registration (category-adaptive), store templates gallery, image upload + AV, geo/GPS capture, admin approval queue, subscription + payment verification gate.
-- **Depends on:** Phases 0–1; payments provider decision (Decision Log).
-- **Acceptance:** End-to-end seller flow; store hidden until approved+paid; one-shop rule enforced; distinct shop vs service data models.
+- **Tasks:** Product Shop registration wizard, Service Provider registration (category-adaptive), ~20 store templates, image upload + AV, geo/GPS capture, admin approval queue, subscription tiers (Starter TZS 20,000/mo ≤15, Growth TZS 30,000/mo ≤30 — boundary at 30 flagged for owner, Business TZS 50,000/mo 30-50, Unlimited Plus TZS 60,000/mo 50+), payment verification gate.
+- **Depends on:** Phases 0–1; payments provider decision + 30-product boundary (Decision Log).
+- **Acceptance:** End-to-end seller flow; store hidden until approved AND paid; subscription selected after approval (not before); one-shop rule enforced; distinct shop vs service data models.
 
 ### Phase 3 — Commerce
 - **Tasks:** Products CRUD, four markets + category trees, cart, checkout, payments/webhooks, orders state machine, refunds, basic seller dashboard.
@@ -51,14 +51,14 @@ Blueprint ─▶ Owner Approval ─▶ Feature Implementation ─▶ GitHub PR
 - **Acceptance:** Order created only after verified payment; RLS isolation; idempotent webhooks; order lifecycle correct.
 
 ### Phase 4 — Promotion
-- **Tasks:** Brand Showcase (registration, plans TZS 5k/20k/50k, payment, carousel + swipe, expiry automation), Flash Deals, Group Buy.
+- **Tasks:** Brand Showcase (registration, plans TZS 5k/20k/50k, payment, carousel + swipe, expiry automation), Flash Deals, Group Buy (manual seller verification; no expiry/escrow/refund; participant = people).
 - **Depends on:** Phases 2–3.
-- **Acceptance:** Only verified-active brands in carousel; expired hidden; deal/group-buy rules enforced.
+- **Acceptance:** Only verified-active brands in carousel; expired hidden; deal rules enforced; group-buy people-count + seller verification + no auto-expiry.
 
 ### Phase 5 — Social & Communication
-- **Tasks:** Vybe feed/follows/interactions, Messaging (conversations/messages), Notifications + preferences, Preferred Shops.
+- **Tasks:** Vybe feed/interactions (**Create Post, Like, Share, Visit Store, View Product, Save Post — NO comments/follows**), Messaging (conversations/messages), Notifications + preferences, Preferred Shops.
 - **Depends on:** Phases 1–3.
-- **Acceptance:** Scoped access; moderation flags; notification preferences honored.
+- **Acceptance:** Scoped access; moderation flags; notification preferences honored; no comments/follows UI; backend-driven unread indicators.
 
 ### Phase 6 — Discovery & SEO
 - **Tasks:** Global search (FTS), filters/facets, public SSR store/market/service pages, sitemap/robots, structured data, hreflang, translations for SEO fields.
@@ -88,7 +88,7 @@ Blueprint ─▶ Owner Approval ─▶ Feature Implementation ─▶ GitHub PR
 
 1. **Payments provider decision** blocks Phases 2 (subscription) & 3 (checkout).
 2. **Final language list** blocks Phase 1 completion (RTL/translation completion).
-3. **Subscription plan/pricing** (seller) blocks Phase 2 gate.
+3. **Seller subscription pricing boundary** (30-product overlap flag) blocks Phase 2 subscription logic.
 4. **Auth method** (email only vs + phone OTP) affects Phase 1.
 5. **Search engine choice** (native PG FTS vs external) affects Phase 6 scale.
 

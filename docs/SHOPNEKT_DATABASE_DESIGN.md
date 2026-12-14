@@ -4,54 +4,66 @@
 |---|---|
 | Product | ShopNekt V1 |
 | Author | Lead Software Architect (ARENA AI) |
-| Status | **DRAFT — pending owner approval** |
-| Version | 1.0 |
+| Status | **DRAFT (Revision 1) — pending owner approval** |
+| Version | 1.1 |
 | Engine | Supabase PostgreSQL 17 |
 | Companion docs | `SHOPNEKT_PRD.md`, `SHOPNEKT_TAD.md` |
 
-> All tables live in schema `public` (Supabase default). RLS is **enabled on every table**. Money is stored as **bigint minor units** (TZS cents) to avoid float errors. Timestamps are `timestamptz` (UTC). Soft-delete via `deleted_at` where reversible.
+> All tables live in schema `public` (Supabase default). **RLS is enabled on every table.**
+> **Monetary unit (mandatory correction):** the Tanzanian shilling has no fractional subunit in practical use, so all amounts are stored as **integer TZS whole units** (`bigint`), never fractional "cents". Display renders the integer with thousands separators (e.g., `20000` → "TZS 20,000") — **no division/multiplication, so no rounding errors**.
+> Timestamps are `timestamptz` (UTC). Soft-delete via `deleted_at` where reversible.
 
 ---
 
-## 1. Entity Overview
+## 1. Monetary Units (financial data)
+- **Canonical unit:** integer **TZS whole shillings** (`bigint`).
+- **No fractional subunit**; do **not** store or divide cents.
+- **Mapping:** displayed price = stored integer exactly (`bigint` → "TZS 20,000").
+- **Validation:** server rejects non-integer/negative amounts; prices entered as integer TZS only.
+- **History caution:** `plans`/brand pricing/orders must all use the same integer-TZS convention.
+
+---
+
+## 2. Entity Overview
 
 | Group | Tables |
 |---|---|
-| Identity | `profiles`, `admin_roles` |
-| Selling | `shops`, `shop_categories`, `product_categories`, `products`, `store_templates` |
-| Services | `service_providers`, `service_categories`, `service_offerings` |
+| Identity (private) | `profiles`, `admin_roles` |
+| Business profile (public) | `shops`, `shop_categories`, `product_categories`, `service_providers`, `service_categories` |
+| Selling | `products`, `store_templates` |
 | Commerce | `carts`, `cart_items`, `orders`, `order_items`, `payments`, `subscriptions` |
 | Promotion | `brand_showcases`, `brand_showcase_placements`, `flash_deals`, `group_buys`, `group_buy_participants` |
-| Social | `vybe_posts`, `vybe_interactions`, `follows` |
+| Social | `vybe_posts`, `vybe_interactions` (like/share/save only) |
 | Comm | `conversations`, `messages`, `notifications`, `notification_preferences` |
 | Discovery | `markets`, `languages`, `translations` |
 | Governance | `legal_documents`, `legal_acceptances`, `audit_logs`, `moderation_flags` |
-| Geo | embedded `lat`/`lng` columns + `service_categories` location |
 
 ---
 
-## 2. Identity & Access
+## 3. Identity & Access (PRIVATE)
 
-### `profiles` (1—1 `auth.users`)
+### `profiles` — personal account data (PRIVATE)
 ```
 id uuid PK → auth.users.id
 display_name text
 avatar_url text
-language text default 'en'          -- ISO code from languages
-location_preference jsonb           -- {country, region, city, lat, lng}
-role text default 'buyer'           -- buyer | seller_product | seller_service | admin | moderator
-seller_type text                    -- none | product | service
+email text                     -- private
+phone text                     -- private (optional)
+language text default 'en'     -- ISO code from languages
+location_preference jsonb      -- {country, region, city, lat, lng} -- private preference
+role text default 'buyer'       -- buyer | seller_product | seller_service | admin | moderator
+seller_type text                -- none | product | service
 created_at, updated_at timestamptz
 deleted_at timestamptz null
 ```
-- **RLS:** select self + public business fields (name/avatar) for other users; update self only.
+- **RLS:** **select self only**; update self only. Personal data is **never** returned to other users or public/SSR queries. Public pages read business tables only.
 
 ### `admin_roles`
 ```
 id uuid PK
 user_id uuid → auth.users.id
-role text                            -- admin | moderator
-scopes text[]                       -- seller:approve, content:moderate, ...
+role text                       -- admin | moderator
+scopes text[]                   -- seller:approve, content:moderate, brand:validate, category:manage, user:manage, audit:view
 granted_by uuid
 created_at timestamptz
 ```
@@ -59,9 +71,9 @@ created_at timestamptz
 
 ---
 
-## 3. Selling Side (Product Shops) — distinct model
+## 4. Business Profiles (PUBLIC — separate from personal profiles)
 
-### `shops`
+### `shops` — Product Shop (public business data)
 ```
 id uuid PK
 owner_id uuid → profiles.id
@@ -71,7 +83,7 @@ description text
 logo_url text
 cover_url text
 template_id uuid → store_templates.id
-status text                         -- draft | pending | approved | rejected | active | suspended
+status text                      -- draft | pending | approved | rejected | active | suspended
 rejection_reason text
 subscription_id uuid → subscriptions.id
 address text
@@ -80,55 +92,11 @@ lng double precision
 phone text, email text, whatsapp text
 created_at, updated_at, deleted_at
 ```
-- **One-shop rule (V1):** partial unique index `WHERE status <> 'rejected' AND deleted_at IS NULL` on `owner_id`.
-- **RLS:** public **read** only where `status='active'`; **write** only `owner_id = auth.uid()`.
+- **One-shop rule (V1):** partial unique index on `owner_id` `WHERE status <> 'rejected' AND deleted_at IS NULL`.
+- **RLS:** **public read** only where `status='active'`; **write** only `owner_id = auth.uid()`; admins via server.
+- **Server enforcement:** store becomes `active` **only** when `status='approved'` AND `subscriptions.payment_verified=true`.
 
-### `shop_categories` (taxonomy)
-```
-id uuid PK
-name text
-market text                         -- fashion | electronics | vehicle | homeliving
-parent_id uuid null (self-ref)
-```
-### `product_categories` (shop→category join with market mapping)
-```
-shop_id uuid → shops.id
-category_id uuid → shop_categories.id
-PRIMARY KEY (shop_id, category_id)
-```
-
-### `products`
-```
-id uuid PK
-shop_id uuid → shops.id
-category_id uuid → shop_categories.id
-market text                         -- denormalized from category for query speed
-title text
-description text
-price bigint                        -- minor units
-currency text default 'TZS'
-stock int
-status text                        -- active | inactive | sold_out
-images text[]
-created_at, updated_at, deleted_at
-```
-- **RLS:** public read where `shop.status='active'` AND `products.status='active'`; write only shop owner (via FK check to `shops.owner_id`).
-- **FTS:** `tsvector` column `search_tsv` maintained by trigger; GIN index.
-
-### `store_templates`
-```
-id uuid PK
-name text
-category_tags text[]
-theme_ref text
-layout_config jsonb
-```
-
----
-
-## 4. Services Side — distinct model
-
-### `service_providers`
+### `service_providers` — Service Provider (public business data)
 ```
 id uuid PK
 owner_id uuid → profiles.id
@@ -140,42 +108,97 @@ lat double precision
 lng double precision
 address text
 phone text, alt_phone text, email text, whatsapp text
-working_days text[]                 -- Mon..Sun
+working_days text[]
 open_time time, close_time time
 photos text[]
 facilities text[]
 pricing_notes text
-status text                         -- draft|pending|approved|rejected|active|suspended
+status text                      -- draft|pending|approved|rejected|active|suspended
 subscription_id uuid → subscriptions.id
 created_at, updated_at, deleted_at
 ```
-- **RLS:** public read where approved+active; write only owner.
-- **Geo query:** `earthdistance(ll_to_earth(lat,lng), ll_to_earth(:lat,:lng))` with GiST index on `(lat,lng)`.
+- **RLS:** **public read** only where approved + active; **write** only owner (via FK to `profiles.owner_id`).
+- **Geo query:** GiST (`earthdistance`) for radius discovery.
 
+### `shop_categories` / `product_categories`
+```
+shop_categories(id uuid PK, name text, market text -- fashion|electronics|vehicle|homeliving, parent_id uuid null)
+product_categories(shop_id uuid→shops.id, category_id uuid→shop_categories.id, PRIMARY KEY(shop_id, category_id))
+```
 ### `service_categories`
 ```
-id uuid PK
-name text
-parent_id uuid null
+id uuid PK, name text, parent_id uuid null
 ```
-
-### `service_offerings` (optional granular services within a provider)
+### `store_templates`
 ```
-id uuid PK
-provider_id uuid → service_providers.id
-title text
-price bigint null
-duration_minutes int null
+id uuid PK, name text, category_tags text[], theme_ref text, layout_config jsonb
 ```
 
 ---
 
-## 5. Commerce
+## 5. Products & Selling
+
+### `products`
+```
+id uuid PK
+shop_id uuid → shops.id
+category_id uuid → shop_categories.id
+market text                      -- denormalized from category for fast query
+title text
+description text
+price bigint                     -- integer TZS whole units (no cents)
+currency text default 'TZS'
+stock int
+status text                      -- active | inactive | sold_out
+images text[]
+created_at, updated_at, deleted_at
+```
+- **RLS:** public read where `shop.status='active'` AND `products.status='active'`; write only shop owner.
+- **FTS:** `search_tsv` maintained by trigger; GIN index.
+
+---
+
+## 6. Subscriptions & Payment Verification
+
+### `subscriptions` — seller subscription lifecycle
+```
+id uuid PK
+owner_id uuid → profiles.id
+entity_type text                  -- shop | service_provider | brand
+entity_id uuid
+plan text                         -- starter | growth | business | unlimited_plus
+product_limit int                 -- 15 | 30 | 50 | null (unlimited)
+amount bigint                     -- integer TZS (e.g., 20000 | 30000 | 50000 | 60000)
+status text                       -- pending | active | expired | canceled
+started_at, ends_at timestamptz
+payment_verified boolean default false
+created_at
+```
+- **Business rules:** subscription created **only after admin approval**; store/provider becomes public **only** when `status='active'` AND `payment_verified=true`; expiry cron flips `status='expired'` → visibility disabled.
+- **Index:** `(entity_type, entity_id)` unique partial for active.
+
+### `payments`
+```
+id uuid PK
+order_id uuid null
+subscription_id uuid null
+amount bigint                     -- integer TZS
+currency text default 'TZS'
+provider text
+provider_ref text UNIQUE          -- idempotency key
+status text                       -- pending | verified | failed | refunded
+verified_at timestamptz
+```
+- **RLS:** no client read; server-only.
+
+---
+
+## 7. Commerce
 
 ### `carts` / `cart_items`
 ```
 carts(id uuid PK, buyer_id uuid→profiles.id, created_at)
-cart_items(id, cart_id, product_id, qty int, unit_price bigint)
+cart_items(id uuid PK, cart_id uuid→carts.id, product_id uuid→products.id, qty int, unit_price bigint)  -- integer TZS
 ```
 ### `orders`
 ```
@@ -183,51 +206,24 @@ id uuid PK
 buyer_id uuid → profiles.id
 shop_id uuid → shops.id
 status text      -- pending_payment | paid | fulfilled | completed | cancelled | refunded
-total_amount bigint
-currency text
+total_amount bigint            -- integer TZS
+currency text default 'TZS'
 created_at, updated_at
 ```
 ### `order_items`
 ```
-id, order_id, product_id, qty, unit_price bigint
-```
-### `payments`
-```
-id uuid PK
-order_id uuid null
-subscription_id uuid null
-amount bigint
-currency text
-provider text
-provider_ref text UNIQUE        -- idempotency key
-status text                      -- pending|verified|failed|refunded
-verified_at timestamptz
-```
-### `subscriptions`
-```
-id uuid PK
-owner_id uuid → profiles.id
-entity_type text                 -- shop | service_provider | brand
-entity_id uuid
-plan text
-amount bigint
-status text                      -- pending|active|expired|canceled
-started_at, ends_at timestamptz
-payment_verified boolean default false
+id, order_id uuid→orders.id, product_id, qty int, unit_price bigint  -- integer TZS
 ```
 
 ---
 
-## 6. Promotion
+## 8. Promotion
 
 ### `brand_showcases`
 ```
 id uuid PK
 owner_id uuid → profiles.id
-name text
-logo_url text
-industry text
-location text
+name text, logo_url text, industry text, location text
 contacts jsonb
 social_links jsonb null
 website text null
@@ -240,96 +236,145 @@ created_at
 id uuid PK
 brand_id uuid → brand_showcases.id
 plan text                        -- day | week | month
-price bigint                     -- 500000 | 2000000 | 5000000 (TZS cents)
-start_ts timestamptz
-end_ts timestamptz
+price bigint                     -- 5000 | 20000 | 50000 (integer TZS)
+start_ts, end_ts timestamptz
 payment_id uuid → payments.id
-active boolean                   -- derived/maintained by cron
+active boolean                   -- maintained by cron when payment verified + within window
 ```
-- **Business rule:** placement public only when `payment.status='verified'` AND `now() BETWEEN start_ts AND end_ts`.
 
 ### `flash_deals`
 ```
-id, product_id → products.id, discount_percent int, start_ts, end_ts, cap int, claimed int
+id uuid PK, product_id uuid→products.id
+discount_percent int
+start_ts, end_ts timestamptz
+cap int, claimed int
 ```
-### `group_buys`
+### `group_buys` — manual seller verification (no auto expiry/escrow/refund)
 ```
-id, product_id, target_qty int, current_qty int, tier_prices jsonb, start_ts, end_ts, status
+id uuid PK
+product_id uuid → products.id
+seller_id uuid → profiles.id            -- creator/verifier
+group_price bigint                      -- integer TZS group price
+target_people int                       -- number of people, NOT units
+current_people int default 0
+payment_instructions text               -- seller-provided bank/转账/M-Pesa instructions
+status text                            -- open | filled | completed (no mandatory expiry)
+created_at
 ```
 ### `group_buy_participants`
 ```
-id, group_buy_id, buyer_id, qty, joined_at
+id uuid PK
+group_buy_id uuid → group_buys.id
+buyer_id uuid → profiles.id
+paid boolean default false              -- buyer submitted "I've Paid"
+verified boolean default false          -- set ONLY by seller
+verified_by uuid → profiles.id null
+joined_at, verified_at timestamptz
+UNIQUE (group_buy_id, buyer_id)         -- one participant per buyer (people count = unique buyers)
 ```
+- **Business rules:** joining does **not** constitute payment; payment verified manually by seller; **no expiry timer, no auto-settlement/escrow/refund**.
 
 ---
 
-## 7. Social & Communication
+## 9. Social (Vybe — no comments, no follows)
 
 ### `vybe_posts`
 ```
-id, author_id → profiles.id, body text, media text[], linked_type text null, linked_id uuid null, created_at, deleted_at
+id uuid PK
+author_id uuid → profiles.id
+body text
+media text[]
+linked_type text null             -- product | store
+linked_id uuid null               -- products.id | shops.id
+created_at, deleted_at
 ```
-### `vybe_interactions` (like/comment/share)
-### `follows` (follower_id, followee_id)
-### `conversations` (id, participant_a, participant_b, created_at)
-### `messages` (id, conversation_id, sender_id, body text, media text[], created_at, read_at)
-### `notifications` (id, user_id, type, payload jsonb, read boolean, created_at)
-### `notification_preferences` (user_id PK, channels jsonb, muted_types text[])
+### `vybe_interactions` — only like/share/save (Comment & Follow removed)
+```
+id uuid PK
+post_id uuid → vybe_posts.id
+user_id uuid → profiles.id
+type text                          -- like | share | save
+created_at
+UNIQUE (post_id, user_id, type)
+```
 
 ---
 
-## 8. Discovery & Localization
+## 10. Communication & Notifications
 
-### `markets` (enum-like reference)
+### `conversations`
 ```
-code text PK   -- fashion | electronics | vehicle | homeliving
+id uuid PK, participant_a uuid→profiles.id, participant_b uuid→profiles.id, created_at
+```
+### `messages`
+```
+id uuid PK, conversation_id uuid→conversations.id, sender_id uuid→profiles.id
+body text, media text[], created_at, read_at
+```
+### `notifications`
+```
+id uuid PK, user_id uuid→profiles.id, type text, payload jsonb
+read boolean default false, created_at
+```
+### `notification_preferences`
+```
+user_id uuid PK → profiles.id, channels jsonb, muted_types text[]
+```
+- **Backend-driven unread indicators:** homepage reads `notifications.read` (and message unread count) server-side to render unread badges — never trust client-only counters.
+
+---
+
+## 11. Discovery & Localization
+
+### `markets` (reference)
+```
+code text PK     -- fashion | electronics | vehicle | homeliving
 label text
 ```
-### `languages`
+### `languages` (proposed — final list pending owner)
 ```
-code text PK   -- en | sw | ar | fr | pt | ha (proposed; final TBC)
+code text PK     -- en | sw | ar | fr | pt | ha
 name text
-direction text -- ltr | rtl
+direction text   -- ltr | rtl (ar -> rtl)
 ```
 ### `translations`
 ```
 id uuid PK
-entity text          -- e.g. 'product','service_provider','legal_document'
+entity text
 entity_id uuid
-field text           -- e.g. 'title','description'
-locale text          -- language code
+field text
+locale text
 value text
 UNIQUE (entity, entity_id, field, locale)
 ```
-- **Rule:** never fabricate; UI falls back to default/original when no row exists.
+- **Rule:** never fabricate; UI falls back to original when no row exists.
 
 ---
 
-## 9. Governance
+## 12. Governance
 
-### `legal_documents`
+### `legal_documents` (versioned)
 ```
-id, slug text, title text, version int, body text, effective_at, retired_at null
+id uuid PK, slug text, title text, version int, body text, effective_at, retired_at null
 UNIQUE (slug, version)
 ```
 ### `legal_acceptances`
 ```
-id, user_id, doc_slug, version, accepted_at
+id uuid PK, user_id uuid→profiles.id, doc_slug text, version int, accepted_at
 ```
 ### `audit_logs` (append-only)
 ```
-id, actor_id uuid, action text, target_type text, target_id uuid, before jsonb, after jsonb, created_at
+id uuid PK, actor_id uuid null, action text, target_type text, target_id uuid, before jsonb, after jsonb, created_at
 ```
-- **RLS:** insert by server (security definer) only; no client select.
+- **RLS:** insert by server (security definer) only; **no client read**.
 ### `moderation_flags`
 ```
-id, reporter_id, target_type, target_id, reason, status, created_at
+id uuid PK, reporter_id uuid→profiles.id, target_type text, target_id uuid, reason text, status text, created_at
 ```
 
 ---
 
-## 10. Relationships Diagram (text)
-
+## 13. Relationships (text)
 ```
 auth.users ──1:1── profiles
 profiles ──1:1── shops (V1; multi-shop ready) ──1:N── products ──N:1── shop_categories ──N:1── markets
@@ -339,7 +384,7 @@ profiles ──1:N── orders ──1:N── order_items ; orders ──1:1�
 profiles ──1:N── subscriptions (shop|service|brand)
 brand_showcases ──1:N── brand_showcase_placements ──1:1── payments
 products ──1:N── flash_deals ; products ──1:N── group_buys ──1:N── group_buy_participants
-profiles ──1:N── vybe_posts ; profiles─N:N─profiles (follows)
+profiles ──1:N── vybe_posts ; vybe_posts ──1:N── vybe_interactions (like/share/save)
 profiles ──1:N── conversations ──1:N── messages
 profiles ──1:N── notifications
 languages/translations ── attach to translatable entities
@@ -347,54 +392,56 @@ languages/translations ── attach to translatable entities
 
 ---
 
-## 11. Indexes (recommended)
-
-- `shops(owner_id)` partial unique (one-shop rule)
-- `shops(slug)` unique; `shops(status)`; `shops(lat,lng)` (btree/gist)
-- `products(shop_id)`, `products(category_id)`, `products(market)`
-- `products(search_tsv)` GIN (trigram/tsvector)
-- `service_providers(lat,lng)` GiST; `service_providers(category_id)`; `service_providers(status)`
-- `orders(buyer_id, status, created_at)`; `orders(shop_id)`
-- `payments(provider_ref)` unique
-- `brand_showcase_placements(start_ts, end_ts, active)`
-- `translations(entity, entity_id, field, locale)` unique
-- `group_buys(product_id, status)`
-
----
-
-## 12. Security Model (RLS summary)
-
-| Table | Public read | Write owner | Admin |
-|---|---|---|---|
-| profiles | business fields only | self | server |
-| shops | active only | owner | server |
-| service_providers | approved+active | owner | server |
-| products | active+shop active | shop owner | server |
-| orders | buyer or shop owner | server | server |
-| payments | none (server) | server | server |
-| messages/conversations | participants | participants | server |
-| notifications | owner | server | server |
-| audit_logs | none | server-only | server-only |
-| admin_roles | none | server-only | server-only |
-
-**Principle:** No client write to money/audit/admin tables; all such writes occur in server Route Handlers using the **service role**, after re-validating ownership and permissions. RLS is a backstop, not the only control.
+## 14. Indexes (recommended)
+- `profiles(id)` — PK; `profiles(seller_type)` filter.
+- `shops(owner_id)` partial unique (one-shop); `shops(slug)` unique; `shops(status)`; `shops(lat,lng)`.
+- `products(shop_id)`, `products(category_id)`, `products(market)`; `products(search_tsv)` GIN.
+- `service_providers(lat,lng)` GiST; `service_providers(category_id)`; `service_providers(status)`.
+- `orders(buyer_id, status, created_at)`; `orders(shop_id)`.
+- `payments(provider_ref)` unique.
+- `brand_showcase_placements(start_ts, end_ts, active)`.
+- `translations(entity, entity_id, field, locale)` unique.
+- `group_buys(product_id, status)`; `group_buy_participants(group_buy_id)`; `(group_buy_id, buyer_id)` unique.
+- `conversations(participant_a, participant_b)`; `messages(conversation_id, created_at)`.
 
 ---
 
-## 13. Migration Strategy
+## 15. Security Model (RLS summary)
 
+| Table | Public read | Write |
+|---|---|---|
+| profiles | **self only** (private) | self |
+| shops | active only (business) | owner |
+| service_providers | approved+active (business) | owner |
+| products | active shop+product | shop owner |
+| orders | buyer or shop owner | server |
+| payments | none | server |
+| subscriptions | owner (own) | server |
+| group_buys | open group (business info) | seller |
+| group_buy_participants | participant | buyer (join/paid), seller (verify) |
+| vybe_posts | public | author |
+| vybe_interactions | public | self |
+| conversations/messages | participants | participants |
+| notifications | owner | server |
+| audit_logs / admin_roles | none | server-only |
+
+**Principle:** No client write to money/audit/subscription tables; all such writes occur in server Route Handlers using the service role, after re-validating ownership/permissions. RLS is the backstop, never the only control.
+
+**Server-side enforcement (defense in depth):** every mutation re-checks `auth.uid()` → `profiles.id` → ownership/role before any write.
+
+---
+
+## 16. Migration Strategy
 - All schema changes are **versioned migration files** (Supabase CLI / SQL), reviewed in PRs.
 - Seed reference data (`markets`, `languages`, `shop_categories`, `service_categories`, `store_templates`) via idempotent seed migrations.
-- **Current restriction:** No migrations have been executed yet; this document is the proposed design for owner approval.
+- **Current restriction:** No migrations executed yet; this document is the proposed design for owner approval.
 
 ---
 
-## 14. Open Data Questions (see Decision Log)
+## 17. Open Data Questions (see Decision Log)
+- Seller subscription plan boundaries (30-product overlap flagged).
+- Whether `profiles.seller_type` allows both product+service (V1: single type).
+- Payment provider (gates Phases 2-3).
+- Search engine (native PG FTS vs external).
 
-- Exact seller subscription plan tiers/prices.
-- Whether `profiles.seller_type` allows both product+service.
-- TZS minor-unit naming/standard (cents vs smallest unit).
-- Need for `service_offerings` granularity in V1.
-- Search scale → native PG FTS vs external engine.
-
-*End of Database Design.*
+*End of Database Design (Revision 1).*

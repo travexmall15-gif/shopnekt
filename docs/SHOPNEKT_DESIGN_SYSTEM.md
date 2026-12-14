@@ -4,8 +4,8 @@
 |---|---|
 | Product | ShopNekt (QNEX360) |
 | Author | Lead Software Architect (ARENA AI) |
-| Status | **DRAFT — pending owner approval** |
-| Version | 1.0 |
+| Status | **DRAFT (Revision 1) — pending owner approval** |
+| Version | 1.1 |
 | Companion docs | `SHOPNEKT_PRD.md`, `SHOPNEKT_TAD.md` |
 
 > **Hard rules (from owner):** Official logo is **Concept 3 (flowing S-shaped symbol)**; primary gradient `#E6007A → #6A0DAD`; white symbol on purple icon background; white/light interface; **Inter** typography; **no emoji characters anywhere in the UI**; **no dark-blue primary buttons**; splash screen minimalist.
@@ -73,19 +73,22 @@
 | Input / Select | white, 1px border, radius md, focus → purple ring, error → danger border + message |
 | Card | white surface, radius lg, subtle shadow, padding 16 |
 | Chip / Tag | pill, subtle bg, used for categories/filters |
-| Bottom Nav (mobile) | fixed, 5 items, active = gradient icon |
-| Top Bar (desktop) | logo + search + language + profile |
+| Bottom Nav (mobile) | fixed, 6 items (Home, Vybe, Market, Flash Deals, Group Buy, Messages), active = gradient icon |
+| Top Bar (all viewports) | logo + search + notification bell (unread badge) + menu (drawer) |
 | Carousel (Brand Showcase) | horizontal auto-scroll + manual swipe, snap, pause on hover |
 | Modal/Sheet | bottom sheet on mobile, centered on desktop |
 | Toast | top/bottom, success/error/info |
 | Empty State | icon + message + action |
 | Rating | star (SVG, not emoji) |
 | Badge | "Active"/"Pending"/"Sold out" status pills |
+| Unread Badge | small red/product dot on bell/messages, count from backend |
+| Progress Bar | group-buy people progress (current / target) |
+| Skeleton/Loading | shimmer blocks, never emoji |
 
 ## 7. Responsive Rules
 
 - **Mobile-first.** Breakpoints: `sm 640`, `md 768`, `lg 1024`, `xl 1200`.
-- Mobile: bottom navigation, single-column, bottom sheets.
+- Mobile: bottom navigation (6 items), single-column, bottom sheets.
 - Tablet: 2-col grids, side filters collapse.
 - Desktop: top bar + sidebar filters, multi-column product grids (3–4).
 - Touch targets ≥ 44px. Fluid type via `clamp()` for display sizes.

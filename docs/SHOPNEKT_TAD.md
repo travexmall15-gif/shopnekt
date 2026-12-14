@@ -4,198 +4,157 @@
 |---|---|
 | Product | ShopNekt V1 |
 | Author | Lead Software Architect (ARENA AI) |
-| Status | **DRAFT — pending owner approval** |
-| Version | 1.0 |
+| Status | **DRAFT (Revision 1) — pending owner approval** |
+| Version | 1.1 |
 | Companion docs | `SHOPNEKT_PRD.md`, `SHOPNEKT_DATABASE_DESIGN.md`, `SHOPNEKT_DESIGN_SYSTEM.md`, `SHOPNEKT_EXECUTION_PLAN.md`, `SHOPNEKT_DECISION_LOG.md` |
 
 ---
 
 ## 1. Architecture Decision Summary
 
-| Decision | Choice | Rationale |
-|---|---|---|
-| Framework | **Next.js (App Router) + TypeScript** | SSR/SSG for SEO, API routes for server logic, Vercel-native |
-| Database | **Supabase PostgreSQL 17** | Managed PG, auth, storage, realtime in one platform |
-| Auth | **Supabase Auth** | Email/password + (TBD) phone OTP; JWT-based |
-| Authorization | **Row Level Security (RLS)** | DB-enforced, defense-in-depth |
-| Hosting | **Vercel** | Preview deployments, edge network, zero-config Next.js |
-| Unit tests | **Vitest** | Fast, TS-native |
-| E2E tests | **Playwright** | Real browser flows |
-| Topology | **Modular monolith** | One deployable, internally modular; multi-shop-ready later |
+| Decision | Choice |
+|---|---|
+| Framework | **Next.js (App Router) + TypeScript** |
+| Database | **Supabase PostgreSQL 17** |
+| Auth | **Supabase Auth** (JWT) |
+| Authorization | **Row Level Security (RLS)** + server-side ownership re-check |
+| Hosting | **Vercel** (preview per PR; prod only on owner approval) |
+| Unit tests | **Vitest** |
+| E2E tests | **Playwright** |
+| Topology | **Modular monolith** (V1) |
 
 ## 2. System Topology
-
 ```
 Browser / PWA (Next.js client)
-        │  HTTPS
-        ▼
+   │ HTTPS
+   ▼
 Next.js App Router (Vercel)
-  ├─ Public/SSR routes (SEO: stores, markets, services)
-  ├─ Authenticated routes (dashboard, messaging)
-  └─ Route Handlers / Server Actions (business logic)
-        │  service_role ONLY on server (never browser)
+  ├─ Public/SSR routes (SEO: stores, markets, services)  ← read BUSINESS tables only
+  ├─ Authenticated routes (dashboard, messaging, vybe)
+  └─ Route Handlers / Server Actions (business logic, ownership enforcement)
+        │ service_role ONLY on server (never browser)
         ▼
 Supabase Platform
-  ├─ Postgres (RLS-enforced)  ── entities, relationships
-  ├─ Auth (JWT)               ── users, sessions
-  ├─ Storage (avatars, logos, product images, av scans)
-  └─ Realtime (optional: chat presence)  [V1 optional]
+  ├─ Postgres (RLS-enforced)
+  ├─ Auth (JWT)
+  ├─ Storage (avatars, logos, images, AV scans)
+  └─ (optional) Realtime
 ```
-
-**Credential rule:** The Supabase **publishable/anon key** + URL are safe for the browser (`NEXT_PUBLIC_*`). The **service-role key** and **JWT secret** are used **only in server-side Route Handlers / Server Actions** via Vercel *Sensitive* env vars. They are **never** imported into client bundles.
+**Credential rule:** anon/publishable key + URL are browser-safe (`NEXT_PUBLIC_`). Service-role key, JWT secret, DB password are **server-only** Vercel *Sensitive* env vars; never in client bundles.
 
 ## 3. Database Entities & Relationships (summary; full in DATABASE_DESIGN)
-
-- `profiles` 1—1 `auth.users`; holds personal (private) data + `seller_type`.
-- `shops` (product sellers) 1—1 `profiles` (V1); 1—many `products`; many—many `shop_categories`.
-- `service_providers` (distinct) 1—1 `profiles`; many service offerings; location-based.
-- `products` belong to one `shops` and one `product_categories` → one `markets`.
-- `service_providers` belong to `service_categories`.
-- `orders` 1—many `order_items`; 1—1 `payments`; reference `subscriptions`.
-- `brand_showcases` + `brand_showcase_placements` (paid).
-- `group_buys` + `group_buy_participants`.
-- `flash_deals` reference `products`.
+- `profiles` (PRIVATE personal data) 1—1 `auth.users`.
+- `shops` / `service_providers` (**public business data**, distinct tables) 1—1 `profiles` (V1).
+- `products` → `shops` → `product_categories` → `markets`.
+- `orders` → `order_items`; `payments`; `subscriptions`.
+- `brand_showcases` + `brand_showcase_placements`.
+- `group_buys` + `group_buy_participants` (manual verification).
+- `flash_deals`; `vybe_posts` + `vybe_interactions` (like/share/save; **no comments/follows**).
 - `conversations` + `messages`; `notifications` + `notification_preferences`.
-- `vybe_posts` + `vybe_interactions` + `follows`.
 - `legal_documents` + `legal_acceptances`; `audit_logs`; `admin_roles`.
-- `languages` + `translations` (i18n/content).
-- `store_templates`.
+- `languages` + `translations`; `store_templates`.
+- **Multi-shop readiness:** `shops.owner_id` indexed; V1 enforces single active shop via partial unique index/trigger, relaxable in V2.
 
-**Multi-shop readiness:** `shops.owner_id` is indexed but V1 enforces a single active shop per owner via a partial unique index / trigger that can be relaxed in V2 without schema rebuild.
-
-## 4. Database Indexes (key examples)
-
-- `shops(owner_id)` unique partial (`status` active) — one-shop rule.
-- `shops(slug)` unique.
-- `products(shop_id)`, `products(category_id)`, `products(market)`.
-- `service_providers(lat, lng)` + GiST/btree for radius queries (or `earthdistance`).
-- `orders(buyer_id, status, created_at)`.
-- `products` & `service_providers` GIN trigram indexes for full-text search (`gin(trgm)`).
-- `translations(entity, field, locale)`.
-- `brand_showcase_placements(start_ts, end_ts)` for active-window queries.
+## 4. Database Indexes (key)
+- `shops(owner_id)` partial unique (one-shop rule).
+- `shops(slug)` unique; `shops(status)`; `shops(lat,lng)`.
+- `products(shop_id)`, `products(category_id)`, `products(market)`; `products(search_tsv)` GIN.
+- `service_providers(lat,lng)` GiST; `(category_id)`; `(status)`.
+- `orders(buyer_id, status, created_at)`; `orders(shop_id)`.
+- `payments(provider_ref)` unique (idempotency).
+- `brand_showcase_placements(start_ts, end_ts, active)`.
+- `translations(entity, entity_id, field, locale)` unique.
+- `group_buys(product_id, status)`.
 
 ## 5. Authentication & Authorization
-
-- **Sign-up:** email/password (primary). Phone OTP considered (Decision Log).
-- **Sessions:** Supabase Auth JWTs; refresh rotation ON.
-- **Roles:**
-  - `buyer` (default)
-  - `seller_product`, `seller_service` (after registration + approval)
-  - `admin`, `moderator` (Supabase role / `admin_roles` table + custom claims)
-- **Authorization model:** RLS policies keyed on `auth.uid()` and `profiles.role`/ownership. Server-side Route Handlers re-validate (never trust client).
-- **Admin elevation:** Only via `admin_roles` + server checks; not derivable from client input.
+- Sign-up: email/password (primary); phone OTP considered (Decision Log).
+- **Roles:** `buyer`, `seller_product`, `seller_service`, `admin`, `moderator` (via `profiles.role` + `admin_roles`).
+- **Authorization model:** RLS keyed on `auth.uid()` + ownership/role; **server Route Handlers re-validate ownership** (never trust client). Admin elevation via `admin_roles` + server check only.
 
 ## 6. API Architecture
-
-- **Public/SEO:** Server Components + `generateStaticParams`/`generateMetadata` for stores, markets, services.
-- **Mutations:** Route Handlers (`/api/...`) or Server Actions, all server-side, input-validated (Zod).
-- **Validation:** Shared Zod schemas used by client (UX) **and** server (authority).
-- **Idempotency:** Payment/webhook handlers idempotent via `payment_id` unique constraint.
-- **Rate limiting:** Edge middleware for public APIs; stricter for auth/messaging.
+- Public/SEO: Server Components + `generateMetadata`/`generateStaticParams`.
+- Mutations: Route Handlers / Server Actions, all server-side, **Zod-validated** (schemas shared client+server).
+- **Idempotency:** payment/webhook handlers idempotent via `payments.provider_ref` unique.
+- Rate limiting at edge for public APIs.
 
 ## 7. Storage Policies
-
 Buckets: `avatars`, `shop-logos`, `shop-covers`, `product-images`, `service-photos`, `brand-logos`, `legal-assets`.
-- Public read for logos/covers/product images (optimized via Supabase CDN).
-- **Write only by owner** (RLS on `storage.objects` keyed to `auth.uid()` + resource ownership).
-- **Antivirus/scan** on upload (Supabase scan or post-upload job) before public serve.
-- File-type/size limits enforced both client + server.
+- Public read for logos/covers/product images (CDN).
+- **Write only by owner** (`storage.objects` RLS keyed to `auth.uid()` + resource ownership).
+- **AV scan** on upload before public serve. Type/size/dimension limits enforced client + server.
 
 ## 8. RLS Policies (model)
-
-- `profiles`: select self + public business fields only; update self.
-- `shops`: public **read** where `status='active'`; write only owner.
-- `service_providers`: public read where approved+paid; write only owner.
-- `products`: public read where shop active; write only shop owner (via FK to `shops.owner_id`).
-- `orders`: read buyer or seller (shop owner); write via server only.
-- `messages`/`conversations`: read/write only participants.
-- `notifications`: read only owner.
-- `audit_logs`: insert server-only (security definer); no client read.
-- `admin_*` tables: no client access; server-only via service role + admin check.
-
-**Defense in depth:** RLS + server-side ownership re-check + Zod validation.
+- `profiles`: **select self only** (private). No public read of personal data.
+- `shops` / `service_providers`: public **read** where `status='active'`; **write** only owner.
+- `products`: public read where shop active + product active; write only shop owner (FK to `shops.owner_id`).
+- `orders`: read buyer or shop owner; write server-only.
+- `messages`/`conversations`: participants only.
+- `notifications`: owner only.
+- `group_buy_participants`: participant read; `verified` write only group creator (seller).
+- `audit_logs` / `admin_*`: **no client access**; server-only (security definer).
+- **Defense in depth:** RLS + server-side ownership re-check + Zod validation.
 
 ## 9. Admin Permissions
-
-- `admin_roles` (role, scope).
-- Permissions: `seller:approve`, `content:moderate`, `brand:validate`, `category:manage`, `user:manage`, `audit:view`.
+- `admin_roles` (role, scopes: `seller:approve`, `content:moderate`, `brand:validate`, `category:manage`, `user:manage`, `audit:view`).
 - Every admin action writes `audit_logs` (actor, action, target, before/after, ts).
-- Destructive ops require a reason and are non-reversible-by-design (soft-delete where possible).
+- Destructive ops require reason; soft-delete where possible.
 
-## 10. Server-Side Validation
+## 10. Seller & Subscription Lifecycle (server-enforced)
+1. Seller submits application → `status='pending'`.
+2. Admin approves/rejects (`status='approved'`/`'rejected'`). **Approval first.**
+3. On approval, seller selects plan → `subscriptions` created (`status='pending'`, `payment_verified=false`).
+4. Payment verified → `subscriptions.payment_verified=true`, `status='active'`.
+5. Store becomes `status='active'` **only when approved AND payment_verified**.
+6. Expiry cron flips `subscriptions.status='expired'` → store visibility disabled.
 
-- All inputs validated with Zod schemas co-located in a `lib/validations` module.
-- Money handled as integer minor units (e.g., TZS cents) to avoid float errors.
-- Geo coordinates validated to plausible ranges; radius capped (e.g., ≤ 100 km).
-- File uploads validated (type, size, dimensions) before Storage write.
+## 11. Group Buy (manual verification)
+- Seller creates group buy (product, group price, target **people**).
+- Buyer joins (no payment at join). Follows seller payment instructions; submits "I've Paid" (`paid=true`).
+- **Seller verifies** (`verified=true`, `verified_by`, `verified_at`). **No expiry timer; no auto-settlement/escrow/refund.**
 
-## 11. Background Processing
+## 12. Server-Side Validation
+- All inputs validated with shared Zod schemas (`lib/validations`).
+- **Money = integer TZS whole units** (no floats, no "cents"). Server rejects non-integer/negative.
+- Geo coords validated to plausible ranges; radius capped (≤100km).
+- File uploads validated before Storage write.
 
-- **Supabase Cron / pg_cron** for: brand placement expiry, subscription expiry checks, deal window closure, notification digests.
-- **Edge functions** (optional) for payment webhooks, AI proxy to 360 AI, image post-processing.
-- Long tasks (bulk import) deferred to V2.
+## 13. Background Processing
+- **pg_cron:** brand placement expiry, subscription expiry, deal window closure, notification digests.
+- **Edge functions (optional):** payment webhooks, AI proxy, image post-processing.
 
-## 12. Error Handling
+## 14. Error Handling
+- Error boundary (client) + standardized API envelope `{error:{code,message,requestId}}`.
+- No stack traces/secrets in client errors. Structured server logging with `requestId`. Webhook retries + dead-letter.
 
-- Centralized error boundary (client) + standardized API error envelope `{error:{code,message,requestId}}`.
-- No stack traces / secrets in client errors.
-- Structured server logging with `requestId` correlation.
-- Retry/offset for webhooks; dead-letter for failed jobs.
+## 15. Logging & Audit Trails
+- `audit_logs` append-only for governance. Structured JSON logs; PII redacted.
+- 360 AI logs only with consent + retention. No secrets to client.
 
-## 13. Logging & Audit Trails
+## 16. Security & Privacy
+- **Secrets** (service-role, JWT, DB password) → Vercel *Sensitive* / Supabase Vault; never `NEXT_PUBLIC_`.
+- **Profile privacy:** personal data in `profiles`/auth is private; **public SSR pages query business tables only**; never join personal data into public responses.
+- RLS everywhere; least privilege; Supabase-managed passwords; HTTPS/HSTS; parameterized queries; rate limits; report/block; moderation queue; consent + retention for AI.
 
-- `audit_logs` table (append-only) for governance actions.
-- Application logs via Vercel + structured JSON; PII redacted.
-- 360 AI conversations logged only with user consent and retention policy.
-- No secrets/logs to client.
+## 17. Performance & Scalability
+- SSR/SSG public; `stale-while-revalidate`; CDN images; indexes above; pooler; code-splitting; image/font optimization.
+- Targets: LCP <2.5s mobile; search <500ms; API p95 <300ms.
 
-## 14. Security & Privacy
+## 18. SEO & Public Rendering
+- SSR public store/market/service pages; `generateMetadata`; `hreflang`; sitemap/robots; structured data; `noindex` for unpublished.
 
-- **Secrets:** service-role key, JWT secret, DB password → Vercel *Sensitive* env vars / Supabase Vault. Never `NEXT_PUBLIC_`.
-- **RLS everywhere**; least privilege.
-- **Passwords:** Supabase-managed (bcrypt/argon); never stored by app.
-- **PII minimization:** personal profiles private; public pages expose only explicit business info.
-- **Transport:** HTTPS only; HSTS; secure cookies.
-- **Injection:** parameterized queries (Supabase); sanitize all user content; escape in i18n.
-- **Abuse:** rate limits, CAPTCHA on auth/search, report/block, content moderation queue.
-- **Compliance:** consent for AI logging; data-retention + deletion workflow.
+## 19. Testing Strategy
+- **Vitest:** validation, pricing, RLS logic (test DB), utilities.
+- **Playwright:** signup, sell-products flow, service registration, checkout, admin approval, language switch, group-buy verification.
+- **RLS tests:** explicit cross-tenant isolation (personal data never readable cross-user; business data only when active).
+- **CI:** required on every PR (typecheck, lint, Vitest, Playwright smoke, Claude review, owner approval).
 
-## 15. Performance & Scalability
-
-- SSR/SSG for public; `stale-while-revalidate` caching; CDN for images.
-- DB: indexes above; connection pooling (Supabase pooler); read scaling later.
-- Frontend: code-splitting, image optimization, font optimization (Inter), lazy hydration.
-- Targets: LCP < 2.5s mobile; search < 500ms; API p95 < 300ms.
-
-## 16. SEO & Public Rendering
-
-- Server-rendered public store/market/service pages.
-- `generateMetadata` per route; `hreflang` for supported languages; sitemap + robots.
-- Structured data (Product, LocalBusiness, Offer) for rich results.
-- `noindex` for unpublished/private.
-
-## 17. Testing Strategy
-
-- **Unit (Vitest):** validation, pricing, RLS-policy logic (via test DB), utilities.
-- **Integration:** API route tests against ephemeral Supabase (or mocked client).
-- **E2E (Playwright):** critical journeys — signup, sell-products flow, service registration, checkout, admin approval, language switch.
-- **RLS tests:** explicit tests asserting cross-tenant isolation.
-- **CI:** run on every PR (GitHub Actions or Vercel CI); required checks before merge (Claude review + tests + owner approval).
-
-## 18. Deployment & Environments
-
+## 20. Deployment & Environments
 - **Local:** `.env.local` (see CONNECTION_REPORT recommended config).
-- **Preview:** Vercel preview per branch/PR; env scoped to `preview`.
-- **Production:** Vercel production; env scoped to `production`; **deploy only after explicit owner approval**.
-- Database changes via **versioned migrations** (Supabase CLI / migration files) — not run yet (per current restriction).
+- **Preview:** Vercel preview per branch/PR (env scoped `preview`).
+- **Production:** Vercel prod (env scoped `production`); **deploy only after explicit owner approval**.
+- DB changes via **versioned migrations** (not run yet per current restriction).
 
-## 19. Outstanding Technical Questions (see Decision Log)
+## 21. Outstanding Technical Questions
+See `SHOPNEKT_DECISION_LOG.md` (payment provider, final language list, 30-product boundary, auth methods, admin MFA, search engine, realtime, etc.).
 
-- Payment provider + webhook model for TZS.
-- Phone OTP auth feasibility/timeline.
-- Search engine: native PG full-text vs external (Meilisearch/Algolia) at scale.
-- Whether to enable Realtime for chat in V1.
-- Admin MFA + SSO.
-- Multi-currency data model timing.
-
-*End of TAD.*
+*End of TAD (Revision 1).*

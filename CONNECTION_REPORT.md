@@ -6,6 +6,10 @@
 
 > **Secret-handling note:** Service-role keys, JWT secrets, and the database password were used only for provisioning and are **never printed, committed, or placed in `NEXT_PUBLIC_*` variables**. Where a value is secret it is shown as `<server-only secret>`.
 
+> **Revision 1 (2026-12-14):** Clearly separates **completed** GitHub and Supabase connections from the **incomplete** Vercel Git integration. No secrets are modified, re-pointed, or exposed without your authorization.
+>
+> **Status recap — COMPLETE:** GitHub (A/B) and Supabase (C/D). **INCOMPLETE / pending owner action:** Vercel Git integration (F) and env-var re-pointing (H).
+
 ---
 
 ## Summary of verified resources
