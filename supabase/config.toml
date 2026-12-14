@@ -1,0 +1,27 @@
+# ShopNekt — Supabase local-dev config (NOT linked to any live project).
+#
+# This file exists so `supabase start` / local development have a valid
+# config shape. It intentionally contains NO project references, NO
+# project IDs, and NO credentials.
+project_id = "shopnekt-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback"]
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[realtime]
+enabled = true

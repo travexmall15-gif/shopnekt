@@ -1,0 +1,9 @@
+-- ShopNekt — idempotent reference-data seed (NOT YET WRITTEN)
+--
+-- Per the blueprint, reference data (markets, languages, shop_categories,
+-- service_categories, store_templates, legal_documents) is seeded via an
+-- idempotent migration. This file is an intentional placeholder so that
+-- `supabase db reset` has a valid seed path. It is intentionally EMPTY.
+--
+-- The real seed content is planned for migration 013 and is blocked on the
+-- owner-visible design freeze (see supabase/migrations/README.md).
