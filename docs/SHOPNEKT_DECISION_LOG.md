@@ -17,10 +17,10 @@
 | # | Decision | Evidence |
 |---|---|---|
 | E1 | GitHub repo `travexmall15-gif/shopnekt`, default branch `main` | Verified via `gh` |
-| E2 | New Supabase project **`shopnekt`** (ref `uduzwzyinxaektjyivyb`, us-east-1, PG 17, Free, ACTIVE_HEALTHY) | Created |
-| E3 | Canonical Vercel project = **`shopnekt`** (`prj_5m56AsgFKYwrwBSann0xnRZwebGI`) | Owner selection |
-| E4 | Git link to the repo to be completed via **Vercel dashboard** (non-destructive) | Owner choice |
-| E5 | Public anon/publishable key for client: `sb_publishable_FKNVnWezvxs5_YAA99N80g_od592wjQ` | Supabase keys (public-safe) |
+| E2 | Supabase project **`shopnekt`** — **intended ref `qpaoqpsfxqbbepxqvvkf`** (owner-verified intended project). The legacy ref `uduzwzyinxaektjyivyb` is **retired**: it must not be used or presented as the intended project. | Corrected 2026-12-14 |
+| E3 | Canonical Vercel project = **`shopnekt`** (`prj_C6xanfvgxFGGKHSGE73NG7EDK1RM`) | Owner selection — corrected 2026-12-14 (the earlier ref `prj_5m56AsgFKYwrwBSann0xnRZwebGI` is not a resolvable project; do not use it) |
+| E4 | Git link to the repo — **already in place** (canonical project is git-linked to `travexmall15-gif/shopnekt`, `productionBranch: main`) | Verified 2026-12-14 |
+| E5 | Public anon/publishable key for client (set via Vercel env vars, never committed) | Supabase keys (public-safe) — value intentionally withheld from public documentation |
 | E6 | Service-role key / JWT secret / DB password are **server-only**, never in `NEXT_PUBLIC_*` | Security rule |
 
 ### Product / Architecture (Blueprint + PR #1 revision + Revision 2)

@@ -1,4 +1,5 @@
 import * as React from "react";
+import Image from "next/image";
 import { Icon } from "./icon";
 import { EmptyState } from "./empty-state";
 import { cn } from "@/lib/utils";
@@ -6,7 +7,9 @@ import { cn } from "@/lib/utils";
 export interface BrandTile {
   id: string;
   name: string;
-  /** Optional logo URL — renders a placeholder when absent, never a fake logo. */
+  /** Optional logo URL — renders a placeholder when absent, never a fake logo.
+   * Remote URLs must match the `next/image` remote patterns in next.config.ts
+   * (Supabase Storage hosts); a non-matching host will fail to render. */
   logoUrl?: string | null;
 }
 
@@ -51,8 +54,14 @@ export function BrandCarousel({
             >
               <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
                 {brand.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={brand.logoUrl} alt="" className="h-full w-full object-cover" />
+                  <Image
+                    src={brand.logoUrl}
+                    // Decorative — the brand name is always visible next to it.
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-brand text-2xl font-bold text-white">
                     {brand.name.charAt(0).toUpperCase()}

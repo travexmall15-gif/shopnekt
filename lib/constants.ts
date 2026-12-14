@@ -50,7 +50,15 @@ export const BRAND = {
   focusRing: "#e6007a",
 } as const;
 
-/** Subscription tier labels (PROPOSED — pending owner confirmation; see Decision Log). */
+/**
+ * ⚠️ PROPOSED — NOT APPROVED BY THE OWNER.
+ *
+ * The tiers below are a PROPOSED model (see docs/SHOPNEKT_DECISION_LOG.md).
+ * No business pricing is approved yet: the subscription tiers, the product
+ * boundary, and the activation point are all owner-pending. Do NOT use these
+ * values in any customer-facing flow until the owner confirms them.
+ * Unused in the V1 UI by design — do not wire them into any flow yet.
+ */
 export const SUBSCRIPTION_TIERS = [
   { id: "starter", label: "Starter", price_tzs: 20_000, boundary: "≤15 products" },
   { id: "growth", label: "Growth", price_tzs: 30_000, boundary: "≤30 products" },

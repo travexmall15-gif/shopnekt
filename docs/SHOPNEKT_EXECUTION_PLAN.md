@@ -32,7 +32,7 @@ Blueprint ─▶ Owner Approval ─▶ Feature Implementation ─▶ GitHub PR
 
 ### Phase 0 — Foundation (no features, enablement)
 - **Tasks:** Scaffold Next.js + TS + Tailwind; Supabase client; Vitest + Playwright; CI pipeline; env config (per CONNECTION_REPORT); design tokens; base layouts; **migration tooling** (Supabase CLI); **RLS test harness**; **restricted-view seed-level contract**; performance instrumentation (Performance Measurement API, LCP beacons).
-- **Depends on:** Supabase project `uduzwzyinxaektjyivyb`; Vercel git link (owner-completed dashboard step); PRD/TAD/Database approved.
+- **Depends on:** Supabase project `qpaoqpsfxqbbepxqvvkf` (intended, owner-verified); Vercel build configuration (owner-side fix — see CONNECTION_REPORT.md); PRD/TAD/Database approved. (The legacy ref `uduzwzyinxaektjyivyb` is retired and must not be used.)
 - **Acceptance:** App boots; CI green; design tokens render; Supabase ping succeeds; lint/typecheck pass; migration tooling dry-run works.
 
 ### Phase 1 — Identity, i18n, Legal framework
